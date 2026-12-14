@@ -1,0 +1,26 @@
+name: radar
+on:
+  schedule: [{cron: "30 23 * * *"}]
+  workflow_dispatch: {}
+jobs:
+  digest:
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: fetch trending
+        run: |
+          DAY=$(date -u +%F)
+          mkdir -p radar
+          curl -s -A "Mozilla/5.0" https://github.com/trending | grep -oE 'href="/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+"' | grep -vE "^(href=\"/(login|topics|sponsors))" | sed 's/href="//;s/"//' | sort -u | head -60 > /tmp/names.txt
+          echo "# GitHub Trending $DAY" > radar/$DAY.md
+          echo "" >> radar/$DAY.md
+          while read -r n; do echo "- $n" >> radar/$DAY.md; done < /tmp/names.txt
+      - name: commit
+        run: |
+          git config user.name "radar-bot"
+          git config user.email "radar@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || git commit -m "digest $(date -u +%F)"
+          git push
